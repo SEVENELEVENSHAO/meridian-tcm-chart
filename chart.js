@@ -16,10 +16,24 @@ let records=[{note:'Left hip surgery in 2022. Preparing for a hiking trip in Mar
 const p=()=>records[patient],visits=()=>p().visits,grid=$('grid'),modal=$('modal'),form=$('editor')
 const req=indexedDB.open('meridian-demo',1)
 req.onupgradeneeded=()=>req.result.createObjectStore('charts')
-req.onsuccess=()=>{db=req.result;let read=db.transaction('charts').objectStore('charts').get(1);read.onsuccess=()=>{if(read.result)records=read.result;else seedCalendar();route()};read.onerror=fail}
+req.onsuccess=()=>{db=req.result;let read=db.transaction('charts').objectStore('charts').get(1);read.onsuccess=()=>{if(read.result)records=read.result;else seedCalendar();revision=records[0].revision||0;route()};read.onerror=fail}
 req.onerror=fail
 function fail(){$('status').textContent='Storage error';alert('Local storage failed. Changes may be lost.')}
-function save(){const t=db.transaction('charts','readwrite');$('status').textContent='Saving…';t.oncomplete=()=>$('status').textContent='Saved locally';t.onabort=fail;t.objectStore('charts').put(records,1)}
+let revision=0
+const changes=new BroadcastChannel('meridian-bookings')
+changes.onmessage=()=>{if(!modal.open&&!isPublic())location.reload()}
+function save(done){
+ const t=db.transaction('charts','readwrite'),store=t.objectStore('charts'),request=store.get(1)
+ let stale=false
+ request.onsuccess=()=>{
+  if((request.result?.[0].revision||0)!==revision){stale=true;t.abort();return}
+  records[0].revision=++revision
+  store.put(records,1)
+ }
+ $('status').textContent='Saving…'
+ t.oncomplete=()=>{$('status').textContent='Saved locally';changes.postMessage('saved');if(done)done()}
+ t.onabort=()=>{if(stale){alert('The schedule changed in another tab. Your change was not saved. Please try again.');location.reload()}else fail()}
+}
 function url(file){let u=URL.createObjectURL(file);urls.push(u);return u}
 function render(){
  const a=p(),vs=visits()
@@ -111,7 +125,7 @@ function edit(j,i){
 
 
 // Appointments belong to the patient and share the existing local chart store.
-const services=['Acupuncture','Initial consultation','Herbal consultation','Cupping']
+const services=['Acupuncture','TCM consultation','Herbal consultation','Cupping']
 const states=['Booked','Confirmed','Checked in','In progress','Completed','No-show','Cancelled']
 let selectedDay=today(),daily=innerWidth<750
 const localDay=d=>new Date(d+'T12:00')
@@ -138,6 +152,10 @@ function navigate(calendar){
  route()
 }
 function route(){
+ const publicPage=isPublic()
+ document.querySelector('header').hidden=publicPage
+ $('booking').hidden=!publicPage
+ if(publicPage){$('chart').hidden=$('schedule').hidden=true;patientPage();return}
  const calendar=location.hash==='#schedule'
  $('schedule').hidden=!calendar
  $('chart').hidden=calendar
@@ -146,17 +164,18 @@ function route(){
  if(calendar)calendarView()
  else {change(0);latest()}
 }
-window.onpopstate=()=>{if(db)route()}
+window.onhashchange=()=>{if(db){modal.close();route()}}
 function jump(day,one=daily){selectedDay=day;daily=one;calendarView()}
+let practitioner=0
 function calendarView(){
  const first=monday(),days=Array.from({length:7},(_,i)=>offset(first,i))
- const list=appointments().filter(a=>daily?a.day===selectedDay:days.includes(a.day))
+ const list=appointments().filter(a=>(a.clinician||0)===practitioner).filter(a=>daily?a.day===selectedDay:days.includes(a.day))
  const live=list.filter(active)
  const heading=daily?date(selectedDay):date(first).split(',')[0]+' – '+date(days[6])
  const control=(name,fn,content)=>'<button aria-label="'+name+'" onclick="'+fn+'">'+content+'</button>'
  const arrow=n=>control(n<0?'Previous':'Next','jump(offset(selectedDay,'+n*(daily?1:7)+'))',icon(n<0?'chevron-left':'chevron-right'))
- let html='<div class="title flex wrap"><div><h1>Schedule</h1><small>'+live.length+' appointments · '+live.filter(a=>a.state==='Completed').length+' completed</small></div><button class="primary end" onclick="book()">'+icon('plus')+' New appointment</button></div>'+
- '<div class="calbar flex wrap">'+control('Today','jump(today())','Today')+arrow(-1)+arrow(1)+'<h2>'+heading+'</h2><input class="end" aria-label="Go to date" type="date" value="'+selectedDay+'" onchange="if(this.value)jump(this.value)">'+
+ let html='<div class="title flex wrap"><div><h1>Schedule</h1><small>'+live.length+' appointments · '+live.filter(a=>a.state==='Completed').length+' completed</small></div><a class="end" href="#book">Patient booking</a><button class="primary" onclick="book()">'+icon('plus')+' New appointment</button></div>'+
+ '<div class="calbar flex wrap"><select aria-label="Clinician" onchange="practitioner=+this.value;calendarView()">'+options(team.map(t=>t[0]),practitioner)+'</select>'+control('Today','jump(today())','Today')+arrow(-1)+arrow(1)+'<h2>'+heading+'</h2><input class="end" aria-label="Go to date" type="date" value="'+selectedDay+'" onchange="if(this.value)jump(this.value)">'+
  ['Day','Week'].map((n,i)=>'<button class="mode '+(daily===!i?'active':'')+'" onclick="jump(selectedDay,'+!i+')">'+n+'</button>').join('')+'</div>'
  const open=a=>'onclick="detailsFor(&quot;'+a.id+'&quot;)"'
  const name=a=>esc(records[a.index].name)
@@ -201,10 +220,10 @@ function book(id=null,day=selectedDay,start=540){
   e.preventDefault()
   let index=+$('who').value
   const [h,m]=$('at').value.split(':').map(Number)
-  const item={id:id||crypto.randomUUID(),day:$('when').value,start:h*60+m,duration:durations[+$('length').value],service:+$('service').value,state:choices[+$('state').value],note:$('memo').value.trim()}
+  const item={clinician:practitioner,id:id||crypto.randomUUID(),day:$('when').value,start:h*60+m,duration:durations[+$('length').value],service:+$('service').value,state:choices[+$('state').value],note:$('memo').value.trim()}
   const warn=t=>$('warning').textContent=t
   if(item.start+item.duration>1440)return warn('Choose a time that finishes by midnight.')
-  const clash=appointments().find(b=>b.id!==id&&active(b)&&b.day===item.day&&b.start<item.start+item.duration&&item.start<b.start+b.duration)
+  const clash=appointments().find(b=>(b.clinician||0)===practitioner&&b.id!==id&&active(b)&&b.day===item.day&&b.start<item.start+item.duration&&item.start<b.start+b.duration)
   if(active(item)&&clash)return warn('Overlaps '+records[clash.index].name+' at '+clock(clash.start)+'. Choose a different time.')
   if(index===-1){
    const name=$('newName').value.trim()
@@ -218,7 +237,7 @@ function book(id=null,day=selectedDay,start=540){
 }
 function detailsFor(id){
  const a=findBooking(id),index=bookingIndex(id),r=records[index]
- openForm(r.name,'<div>'+date(a.day)+' · '+clock(a.start)+' – '+clock(a.start+a.duration)+'</div><div>'+services[a.service]+' · '+a.state+'</div><div class="booknote">'+esc(a.note)+'</div>'+
+ openForm(r.name,staffIntake(a)+'<div>'+date(a.day)+' · '+clock(a.start)+' – '+clock(a.start+a.duration)+'</div><div>'+services[a.service]+' · '+a.state+'</div><div class="booknote">'+esc(a.note)+'</div>'+
  (active(a)?'<button type="button" class="primary" id="startVisit">'+(linked(id)?'Open consultation':'Start consultation')+'</button>':'')+
  '<button type="button" id="seeChart">Patient chart</button><button type="button" id="revise">Edit / reschedule</button>'+
  (active(a)&&!linked(id)&&a.state!=='Completed'?'<button type="button" class="danger" id="cancelBooking">Cancel appointment</button>':''),null)
@@ -228,7 +247,7 @@ function detailsFor(id){
  if($('startVisit'))$('startVisit').onclick=()=>{
   let v=linked(id)
   if(!v){
-   v={day:a.day,type:a.service===1||!r.visits.length?'Initial consultation':'Follow-up',values:[],files:{},booking:id}
+   v={day:a.day,type:a.visitType||(a.service===1||!r.visits.length?'Initial consultation':'Follow-up'),values:[],files:{},booking:id}
    r.visits.push(v);r.visits.sort((x,y)=>x.day.localeCompare(y.day))
    if(a.state!=='Completed')a.state='In progress'
    save()
@@ -236,4 +255,133 @@ function detailsFor(id){
   modal.close();patient=index;navigate(false)
   grid.querySelectorAll('.column')[r.visits.indexOf(v)].scrollIntoView({inline:'end',block:'nearest'})
  }
+}
+
+// Patient booking demo. Shifts are in device-local time, with a midday break.
+const team=[
+ ['Iris Lin','Acupuncture · English, Mandarin',9,17,0],
+ ['Noah Kim','Herbal medicine · English, Korean',10,18,1],
+ ['Amelia Chan','Acupuncture · English, Cantonese',8,16,2],
+ ['Daniel Park','Cupping · English, Korean',9,18,3],
+ ['Sofia Reyes','Herbal medicine · English, Spanish',10,19,4],
+ ['Mina Patel','Acupuncture · English, Hindi',8,17,5]
+]
+const treatments=['Acupuncture','TCM consultation','Herbal consultation','Cupping']
+const visitKinds=['Initial consultation','Follow-up']
+const questions=[
+ ['What brings you in, and when did it start?','What would you like to achieve?','Any medications, supplements or allergies?','Any relevant surgeries, conditions or planned procedures?'],
+ ['How did you feel after your last treatment?','What symptoms have changed since then?','Any changes to medications, allergies or health?','What would you like to focus on today?']
+]
+const isPublic=()=>/^#(book|confirmation|intake)(\/|$)/.test(location.hash)
+let draft={kind:0,service:0,clinician:0,day:today(),start:null,name:'',email:''}
+const minutes=()=>[60,45,45,30][draft.service]+(draft.kind?0:15)
+const readable=d=>localDay(d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})
+const timeLabel=m=>(Math.floor(m/60)%12||12)+':'+String(m%60).padStart(2,'0')+(m<720?' AM':' PM')
+function spots(day,c=draft.clinician){
+ const [,,begin,end,off]=team[c],dow=localDay(day).getDay()
+ if(dow===off||dow===(off+1)%7||day<today()||day>offset(today(),89))return []
+ const busy=appointments().filter(a=>(a.clinician||0)===c&&a.day===day&&active(a))
+ const result=[]
+ for(let t=begin*60;t+minutes()<=end*60;t+=30){
+  if(t<780&&t+minutes()>720||new Date(day+'T'+clock(t))<=new Date())continue
+  if(!busy.some(a=>a.start<t+minutes()&&t<a.start+a.duration))result.push(t)
+ }
+ return result
+}
+function nextDay(c){
+ for(let i=0;i<90;i++){
+  const d=offset(today(),i)
+  if(spots(d,c).length)return d
+ }
+}
+function choosePerson(i){
+ draft.clinician=i;draft.day=nextDay(i)||today();draft.start=null;go('time')
+}
+function repeatBooking(id){
+ const prior=findBooking(id)
+ draft={kind:1,service:prior.service,clinician:prior.clinician,day:today(),start:null,previous:id}
+ go('visit')
+}
+function go(step){location.hash='book/'+step}
+function summary(a){
+ return '<div class="receipt"><b>'+readable(a.day)+'</b><div>'+timeLabel(a.start)+' – '+timeLabel(a.start+a.duration)+' · '+a.duration+' min</div><hr>'+team[a.clinician][0]+'<br>'+treatments[a.service]+' · '+a.visitType+'</div>'
+}
+function staffIntake(a){
+ if(!a.visitType)return ''
+ return '<div><strong>'+team[a.clinician][0]+' · '+a.visitType+'</strong><br>'+esc(a.email)+'</div>'+
+ (a.answers?'<details open><summary>Patient intake</summary>'+questions[visitKinds.indexOf(a.visitType)].map((q,i)=>'<p class="booknote"><b>'+q+'</b><br>'+esc(a.answers[i]||'No answer')+'</p>').join('')+'</details>':'<small>Intake pending</small>')
+}
+function patientPage(){
+ if(location.hash==='#book')draft.previous=null
+ const [path,part]=location.hash.split('/')
+ const steps=['visit','clinician','time','review']
+ let step=steps.includes(part)?part:'visit'
+ if(step==='review'&&draft.start===null)step='time'
+ const n=steps.indexOf(step)
+ document.title='Meridian · Book an appointment'
+ const main=$('booking')
+ const shell=(title,content,progress=true)=>{
+  main.innerHTML='<div class="portalTop"><img src="'+document.querySelector('.brand img').src+'" width="38" height="38"><b>Meridian</b><small class="end">Patient booking</small></div><aside>Demo only · Use fictional details. Bookings stay in this browser.</aside>'+
+  (progress?'<div class="progress">'+steps.map((s,i)=>'<i class="'+(i<=n?'lit':'')+'"></i>').join('')+'</div><div class="flex">'+(n?'<button class="back" onclick="go(&quot;'+steps[n-1]+'&quot;)">‹ Back</button>':'')+'<small class="end">Step '+(n+1)+' of 4</small></div>':'')+
+  '<h1>'+title+'</h1>'+content
+  lucide.createIcons();window.scrollTo(0,0)
+ }
+ const restart='<a href="#book" onclick="draft.previous=null;draft.start=null">Book another appointment</a>'
+ if(path!=='#book'){
+  const a=appointments().find(b=>b.id===part&&b.visitType)
+  if(!a||!active(a))return shell('Appointment unavailable','<p>This link is only available in the original browser for an active appointment.</p>'+restart,false)
+  const kind=visitKinds.indexOf(a.visitType)
+  if(path==='#confirmation'){
+   shell('Appointment confirmed','<p>Your demo appointment is saved on this device. No email was sent.</p>'+summary(a)+
+   '<h2>'+(a.answers?'Intake submitted':'Before your visit')+'</h2><p>'+(a.answers?'Your answers are attached to this appointment.':'Four short questions for your '+(kind?'follow-up':'first visit')+'. You can bookmark this page and return later in this browser.')+'</p>'+
+   '<a class="primary cta" href="#intake/'+a.id+'">'+(a.answers?'Review intake':'Complete '+(kind?'follow-up':'initial visit')+' intake')+' →</a><button class="back" style="display:block;margin:18px auto 0" onclick="repeatBooking(&quot;'+a.id+'&quot;)">Book a follow-up with this record</button>'+restart,false)
+  }else{
+   shell(kind?'Follow-up intake':'Initial visit intake','<p>'+readable(a.day)+' · '+team[a.clinician][0]+'</p><form id="answers">'+questions[kind].map((q,i)=>'<label>'+q+(i?' (optional)':'')+'<textarea rows="3" maxlength="1200" '+(i?'':'required')+'>'+esc(a.answers?.[i])+'</textarea></label>').join('')+'<button class="primary">Submit intake</button></form><a href="#confirmation/'+a.id+'">Back to confirmation</a>',false)
+   $('answers').onsubmit=e=>{
+    e.preventDefault()
+    const values=Array.from(e.target.querySelectorAll('textarea'),el=>el.value.trim())
+    if(!values[0])return e.target.querySelector('textarea').focus()
+    findBooking(a.id).answers=values
+    e.submitter.disabled=true
+    save(()=>location.hash='confirmation/'+a.id)
+   }
+  }
+  return
+ }
+ if(n===0){
+  shell('Book an appointment','<p>Choose your visit and treatment. Initial visits include 15 extra minutes.</p><div class="split">'+['Initial visit','Follow-up'].map((v,i)=>'<button aria-pressed="'+(i===draft.kind)+'" onclick="draft.kind='+i+';patientPage()">'+v+'</button>').join('')+'</div><h2>Treatment type</h2>'+
+  treatments.map((t,i)=>'<button class="choice" aria-pressed="'+(draft.service===i)+'" onclick="draft.service='+i+';patientPage()"><span class="symbol">'+icon(['activity','clipboard-list','sprout','circle-dot'][i])+'</span><b>'+t+'</b><small class="end">'+([60,45,45,30][i]+(draft.kind?0:15))+' min</small></button>').join('')+
+  '<button class="primary cta" onclick="draft.start=null;go(&quot;clinician&quot;)">Choose a clinician →</button>')
+ }else if(n===1){
+  shell('Choose a clinician','<p>'+treatments[draft.service]+' · '+minutes()+' min</p>'+team.map(([name,focus],i)=>{
+   const d=nextDay(i)
+   return '<button class="choice" '+(d?'':'disabled')+' onclick="choosePerson('+i+')"><span class="avatar">'+name.split(' ').map(w=>w[0]).join('')+'</span><span><b>'+name+'</b><small>'+focus+'</small><small class="avail">'+(d?'Next · '+readable(d).split(', 20')[0]+' at '+timeLabel(spots(d,i)[0]):'No openings')+'</small></span><span class="end">›</span></button>'
+  }).join(''))
+ }else if(n===2){
+  const d=draft.day,first=offset(today(),Math.floor((localDay(d)-localDay(today())+3600000)/604800000)*7)
+  const times=spots(d)
+  shell('Choose a time','<p>'+team[draft.clinician][0]+' · '+treatments[draft.service]+' · '+minutes()+' min</p><div class="flex"><button aria-label="Previous week" '+(first<=today()?'disabled':'')+' onclick="moveDay(-7)">‹</button><input aria-label="Appointment date" type="date" value="'+d+'" min="'+today()+'" max="'+offset(today(),89)+'" onchange="if(this.value&&this.validity.valid){draft.day=this.value;patientPage()}"><button aria-label="Next week" '+(offset(first,7)>offset(today(),89)?'disabled':'')+' onclick="moveDay(7)">›</button></div><div class="dates">'+Array.from({length:7},(_,i)=>{
+   const day=offset(first,i)
+   return '<button aria-pressed="'+(d===day)+'" '+(spots(day).length?'':'disabled')+' onclick="draft.day=&quot;'+day+'&quot;;patientPage()">'+localDay(day).toLocaleDateString('en-US',{weekday:'short'})+'<b>'+localDay(day).getDate()+'</b></button>'
+  }).join('')+'</div><h2>'+readable(d)+'</h2><p>Local time · '+Intl.DateTimeFormat().resolvedOptions().timeZone+'</p><div class="times">'+times.map(m=>'<button onclick="draft.start='+m+';go(&quot;review&quot;)">'+timeLabel(m)+'</button>').join('')+'</div>'+(!times.length?'<p>No openings. Select another date.</p>':''))
+ }else{
+  const a={day:draft.day,clinician:draft.clinician,start:draft.start,duration:minutes(),service:draft.service,visitType:visitKinds[draft.kind],state:'Confirmed',note:''}
+  shell('Review your appointment',summary(a)+(draft.previous&&draft.kind?'<p>Enter the same demo name and email as before to keep visits together. Different details create a new record.</p>':'')+'<form id="confirmForm" autocomplete="off"><label>Fictional full name<input required maxlength="80" pattern=".*\\S.*" id="guest" value="'+esc(draft.name)+'"></label><label>Demo email<input type="email" required maxlength="150" id="contact" placeholder="name@example.com" value="'+esc(draft.email)+'"></label><small>No emails will be sent.</small><button class="primary">Confirm appointment</button></form>')
+  $('confirmForm').onsubmit=e=>{
+   e.preventDefault()
+   if(!spots(a.day).includes(a.start)){alert('That time is unavailable. Choose another opening.');go('time');return}
+   a.email=$('contact').value.trim();a.id=crypto.randomUUID()
+   const previous=draft.previous&&appointments().find(b=>b.id===draft.previous)
+   if(previous&&draft.kind&&records[previous.index].name===$('guest').value.trim()&&previous.email===a.email)records[previous.index].bookings.push(a)
+   else records.push({name:$('guest').value.trim(),visits:[],bookings:[a]})
+   draft.previous=null
+   e.submitter.disabled=true
+   save(()=>{draft.start=null;location.replace('#confirmation/'+a.id)})
+  }
+ }
+}
+function moveDay(n){
+ draft.day=offset(draft.day,n)
+ if(draft.day>offset(today(),89))draft.day=offset(today(),89)
+ patientPage()
 }

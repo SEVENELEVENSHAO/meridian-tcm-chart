@@ -4,6 +4,6 @@
 
 Compare TCM consultations side by side, review patient notes, and start a visit from the appointment calendar.
 
-[Open patient charts](https://sevenelevenshao.github.io/meridian-tcm-chart/) · [Open schedule](https://sevenelevenshao.github.io/meridian-tcm-chart/#schedule)
+[Mobile patient booking](https://sevenelevenshao.github.io/meridian-tcm-chart/#book) · [Open patient charts](https://sevenelevenshao.github.io/meridian-tcm-chart/) · [Open schedule](https://sevenelevenshao.github.io/meridian-tcm-chart/#schedule)
 
 **Demo only.** Use fictional data. Charts and bookings are stored in the current browser without app-level encryption, backup, or device sync.

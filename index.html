@@ -38,9 +38,32 @@
 .brand small{display:block;color:#23675f;font:600 11px/1.4 "Segoe UI",sans-serif;letter-spacing:.35px;white-space:nowrap}
 @media(max-width:700px){.brand{gap:5px;font-size:19px}.brand img{width:32px;height:32px}.brand small{font-size:9px;letter-spacing:0}}
 @media(max-width:410px){header button svg{display:none}header .badge{font-size:10px;padding:4px 6px}}
+#booking{max-width:530px;padding:18px clamp(14px,4vw,26px) 40px;margin:auto;color:#193f3c;font-size:16px}
+.portalTop{display:flex;gap:10px;align-items:center;margin-bottom:18px}.portalTop b{font: bold 25px Georgia;letter-spacing:-1px}
+#booking aside{font-size:12px;line-height:1.5;color:#725322;padding:9px 12px;border-radius:10px;background:#fff3d9}
+.progress{display:flex;gap:5px;margin:22px 0 8px}.progress i{flex:1;height:4px;background:#dfe8e7;border-radius:4px}.progress .lit{background:#118477}
+#booking h1{font: bold 28px/1.15 Georgia;letter-spacing:-.7px;margin:18px 0 8px}
+#booking p{color:#566d72;font-size:15px;line-height:1.5;margin:6px 0 19px}
+#booking h2{font-size:17px;margin:24px 0 12px}
+#booking button,#booking input{min-height:46px}#booking button:disabled{opacity:.42;cursor:default}
+#booking .back{background:none;border:none;color:#08786c;padding:0;min-height:32px;font-size:14px}
+#booking .split,.dates,.times{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+#booking [aria-pressed=true]{background:#e3f5ef;border-color:#098473;box-shadow:inset 0 0 0 .5px #098473;color:#05675c}
+.choice{width:100%;justify-content:flex-start;text-align:left;gap:11px;padding:14px 12px;margin:10px 0;border-radius:14px;font-size:15px}
+.choice small{display:block;margin:3px 0 0;font-size:12px;line-height:1.4}.choice .end{margin-left:auto;white-space:nowrap}.choice .avail{color:#08786c;font-weight:600}
+.symbol,.avatar{display:grid;place-items:center;border-radius:12px;background:#e6f1ef;width:39px;height:39px;color:#176f65;flex-shrink:0;font-weight:600}
+.avatar{border-radius:50%;width:46px;height:46px}.choice:nth-of-type(3n+2) .avatar,.choice:nth-of-type(3n+2) .symbol{background:#eeeafa;color:#665192}.choice:nth-of-type(3n) .avatar,.choice:nth-of-type(3n) .symbol{background:#faefd9;color:#855620}
+#booking .primary{font-weight:600;min-height:52px;border-radius:12px}
+#booking a{display:block;text-align:center;margin-top:22px}
+#booking .cta{display:flex;align-items:center;justify-content:center;text-decoration:none;width:100%;margin-top:24px}
+#booking .flex input{flex:1;width:0}.dates{grid-template-columns:repeat(7,1fr);gap:4px;margin:15px 0}.dates button{padding:8px 0;display:grid;gap:5px;font-size:12px}.dates b{font-size:17px}.times{grid-template-columns:repeat(3,1fr)}.times button{font-size:14px;padding:8px 2px}
+.receipt{background:white;border:1px solid #dbe5e3;border-radius:15px;padding:18px;line-height:1.65;margin:18px 0}.receipt hr{border:none;border-top:1px solid #e1e8e7}
+#booking label{font-size:15px;font-weight:500;line-height:1.45}#booking input,#booking textarea{font-size:16px;font-weight:400;width:100%}#booking form{grid-template-columns:minmax(0,1fr)}
+@media(max-width:360px){.choice{padding:10px 7px;gap:6px;font-size:14px}.portalTop b{font-size:21px}}
 </style>
 <header><div class="brand"><img width="42" height="42" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiPgo8dGl0bGU+TWVyaWRpYW4gVENNIENsaW5pY2lhbiBQb3J0YWw8L3RpdGxlPgo8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzA4Njg1ZiIvPgo8cGF0aCBkPSJNMzIgNTRWMjdNMzIgMzhDMjAgMzggMTIgMzAgMTEgMTdDMjMgMTggMzEgMjUgMzIgMzhaTTMyIDQ4QzQ1IDQ3IDUzIDM5IDU0IDI2QzQyIDI3IDMzIDM1IDMyIDQ4WiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjRmZmY5IiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik0zMiAyOFEyMSAxOCAzMyA3UTQ0IDE4IDMyIDI4IiBmaWxsPSIjZWVjZTg5Ii8+Cjwvc3ZnPg0K"><span>Meridian <small>TCM Clinician Portal</small></span></div><button class="plain" id="calendarBtn" onclick="navigate(true)"><i data-lucide="calendar-days"></i> Schedule</button><button class="plain" onclick="patients()"><i data-lucide="users"></i> Patients <i data-lucide="chevron-down"></i></button><span class="end badge">Demo</span><span class="muted hide" id="status"></span></header>
-<main id="schedule" hidden></main><main id="chart"><div class="patient flex" id="profile"></div><section id="brief" aria-label="Patient notes"></section><nav id="tabs"></nav><div class="tools flex" id="tools"></div><div class="grid" id="grid"></div><footer>Prototype for fictional data only · Stored in this browser without app-level encryption or backup.</footer></main>
+<main id="booking" hidden></main><main id="schedule" hidden></main><main id="chart"><div class="patient flex" id="profile"></div><section id="brief" aria-label="Patient notes"></section><nav id="tabs"></nav><div class="tools flex" id="tools"></div><div class="grid" id="grid"></div><footer>Prototype for fictional data only · Stored in this browser without app-level encryption or backup.</footer></main>
 <dialog id="modal"><form id="editor"></form></dialog>
 <script src="lucide.min.js"></script><script src="chart.js"></script></html>
+
 
