@@ -142,7 +142,7 @@ function route(){
  $('schedule').hidden=!calendar
  $('chart').hidden=calendar
  $('calendarBtn').classList.toggle('active',calendar)
- document.title='Meridian · '+(calendar?'Schedule':'Patient chart')
+ document.title='Meridian TCM Clinician Portal · '+(calendar?'Schedule':'Patient chart')
  if(calendar)calendarView()
  else {change(0);latest()}
 }

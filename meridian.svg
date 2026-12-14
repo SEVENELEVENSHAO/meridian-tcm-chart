@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">
+<title>Meridian TCM Clinician Portal</title>
+<rect width="64" height="64" rx="16" fill="#08685f"/>
+<path d="M32 54V27M32 38C20 38 12 30 11 17C23 18 31 25 32 38ZM32 48C45 47 53 39 54 26C42 27 33 35 32 48Z" fill="none" stroke="#f4fff9" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M32 28Q21 18 33 7Q44 18 32 28" fill="#eece89"/>
+</svg>
