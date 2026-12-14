@@ -14,9 +14,29 @@
 .label{white-space:normal}
 .grid{max-height:calc(100dvh - 410px);min-height:380px}
 @media(max-width:800px){.grid{max-height:65dvh}.label{font-size:13px}}
+
+[hidden]{display:none!important}#schedule{padding-bottom:24px}
+#schedule .title{margin:24px 0 18px}#schedule h1{margin:0}#schedule h2{font-size:18px}
+#calendarBtn.active,.mode.active,.day.active{background:#ddf2ec;color:#086b60}
+.calbar{margin-bottom:14px;gap:6px}.calbar button{padding:8px 10px}
+.board,.agenda{border:1px solid #dbe4e6;border-radius:12px;background:white;overflow:auto;max-height:calc(100dvh - 265px)}
+.week{display:grid;grid-template-columns:65px repeat(7,minmax(124px,1fr));min-width:933px}
+.day,.zone{background:white;position:sticky;top:0;z-index:3;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 4px;display:grid;text-align:center;gap:3px}
+.day b{font-size:19px}.day small,.zone{font-size:12px}.zone{color:#74838c;align-items:center}
+.track{position:relative;border-left:1px solid var(--line)}.track.selected{background:#f6fbfa}
+.slot{width:100%;border:0;border-bottom:1px dashed #edf1f3;height:36px;border-radius:0;background:transparent;color:transparent}
+.slot:nth-child(even){border-bottom:1px solid var(--line)}.slot:hover,.slot:focus-visible{color:var(--green);background:#e4f5f1}
+.tick{height:72px;color:#617681;font-size:12px;text-align:center;padding-top:5px}
+.event{position:absolute;left:3px;right:3px;padding:3px 6px;display:block;text-align:left;overflow:hidden;border:0;border-left:3px solid var(--accent);background:var(--tint);color:var(--ink);border-radius:6px;font-size:12px}
+.event>*{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.event:hover{outline:2px solid var(--accent);background:var(--tint);color:var(--ink)}
+.c0{--accent:#208d7d;--tint:#dff4ee;--ink:#105e53}.c1{--accent:#8565cb;--tint:#efeafb;--ink:#57428d}.c2{--accent:#4384bd;--tint:#e3effb;--ink:#2c5a86}.c3{--accent:#d9963d;--tint:#fff1da;--ink:#81551e}
+.legend{margin:14px 0;color:#586b74;font-size:13px;gap:18px}.dot{background:var(--accent);width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
+.agenda article{padding:16px;border-bottom:1px solid var(--line)}.agenda article>div{min-width:150px;overflow-wrap:anywhere}.agenda small{display:block;margin-top:4px}
+.finished{opacity:.66}.danger{color:#a73932}#editor .flex label{flex:1;min-width:0}#editor input,#editor select{max-width:100%}#editor{grid-template-columns:minmax(0,1fr)}.booknote{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:700px){header{gap:1px}.brand{font-size:16px;padding-right:3px}.brand svg{width:22px}header button{padding:8px 5px;font-size:12px}#schedule .title{margin:14px 0}.calbar h2{width:100%;order:-1}.agenda article>div{min-width:115px}.legend{gap:8px}.board,.agenda{max-height:65dvh}}
 </style>
-<header><div class="brand"><svg viewBox="0 0 32 36" fill="none" stroke="#08786c" stroke-width="2.2"><path d="M16 33V16M16 22Q4 21 3 8Q15 10 16 22ZM16 29Q29 27 30 14Q18 16 16 29ZM16 15Q10 8 18 2Q23 10 16 15Z"/></svg>Meridian</div><button class="plain" onclick="patients()"><i data-lucide="users"></i> Patients <i data-lucide="chevron-down"></i></button><span class="end badge">Demo</span><span class="muted hide" id="status"></span></header>
-<main><div class="patient flex" id="profile"></div><section id="brief" aria-label="Patient notes"></section><nav id="tabs"></nav><div class="tools flex" id="tools"></div><div class="grid" id="grid"></div><footer>Prototype for fictional data only · Stored in this browser without app-level encryption or backup.</footer></main>
+<header><div class="brand"><svg viewBox="0 0 32 36" fill="none" stroke="#08786c" stroke-width="2.2"><path d="M16 33V16M16 22Q4 21 3 8Q15 10 16 22ZM16 29Q29 27 30 14Q18 16 16 29ZM16 15Q10 8 18 2Q23 10 16 15Z"/></svg>Meridian</div><button class="plain" id="calendarBtn" onclick="navigate(true)"><i data-lucide="calendar-days"></i> Schedule</button><button class="plain" onclick="patients()"><i data-lucide="users"></i> Patients <i data-lucide="chevron-down"></i></button><span class="end badge">Demo</span><span class="muted hide" id="status"></span></header>
+<main id="schedule" hidden></main><main id="chart"><div class="patient flex" id="profile"></div><section id="brief" aria-label="Patient notes"></section><nav id="tabs"></nav><div class="tools flex" id="tools"></div><div class="grid" id="grid"></div><footer>Prototype for fictional data only · Stored in this browser without app-level encryption or backup.</footer></main>
 <dialog id="modal"><form id="editor"></form></dialog>
 <script src="lucide.min.js"></script><script src="chart.js"></script></html>
 
