@@ -1,0 +1,24 @@
+{
+  "name": "Meridian Patient Booking",
+  "short_name": "Meridian Visits",
+  "id": "./?patient",
+  "start_url": "./#book",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f9",
+  "theme_color": "#08685f",
+  "icons": [
+    {
+      "src": "meridian-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "meridian-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
